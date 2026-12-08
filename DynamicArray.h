@@ -39,6 +39,7 @@ public:
     explicit DynamicArray(std::size_t size = 0)
         : data_(size == 0 ? nullptr : new T[size]{}), size_(size) {}
 
+    // Rule of five: copy construction allocates independent storage.
     DynamicArray(const DynamicArray& other)
         : data_(nullptr), size_(other.size_) {
         if (size_ == 0) {
@@ -51,12 +52,14 @@ public:
         data_ = copy.release();
     }
 
+    // Transfer ownership and leave the source empty and safely destructible.
     DynamicArray(DynamicArray&& other) noexcept
         : data_(other.data_), size_(other.size_) {
         other.data_ = nullptr;
         other.size_ = 0;
     }
 
+    // Deep-copy assignment is safe for self-assignment and allocation failures.
     DynamicArray& operator=(const DynamicArray& other) {
         if (this == &other) {
             return *this;
@@ -72,6 +75,7 @@ public:
         return *this;
     }
 
+    // Release current storage, then transfer ownership; self-move is harmless.
     DynamicArray& operator=(DynamicArray&& other) noexcept {
         if (this == &other) {
             return *this;
@@ -84,6 +88,7 @@ public:
         return *this;
     }
 
+    // The sole owner releases its allocation exactly once.
     ~DynamicArray() {
         delete[] data_;
     }

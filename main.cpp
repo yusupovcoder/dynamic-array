@@ -4,6 +4,15 @@
 #include <new>
 #include <stdexcept>
 #include <string>
+#include <utility>
+
+static void inspectByValue(DynamicArray<int> array, const char* label) {
+    std::cout << label << ": function received size=" << array.size();
+    if (array.size() != 0) {
+        std::cout << ", storage=" << static_cast<const void*>(&array.get(0));
+    }
+    std::cout << '\n';
+}
 
 int main() {
     DynamicArray<int> values(3);
@@ -65,7 +74,8 @@ int main() {
     std::cout << '\n';
 
     // Сохранённые возможности предыдущих частей.
-    std::cout << "Euclidean distance = " << values.distanceTo(other) << '\n';
+    DynamicArray<int> distanceReference(values);
+    std::cout << "Euclidean distance = " << values.distanceTo(distanceReference) << '\n';
     values.push_back(7);
     std::cout << "After push_back(7): " << values << '\n';
 
@@ -92,5 +102,47 @@ int main() {
         std::cout << "Non-numeric distance: " << error.what() << '\n';
     }
 
+    // Passing an lvalue by value makes a deep copy with separate storage.
+    DynamicArray<int> copySource(2);
+    copySource[0] = 11;
+    copySource[1] = 12;
+    std::cout << "Before copy: source storage="
+              << static_cast<const void*>(&copySource.get(0)) << '\n';
+    inspectByValue(copySource, "Copy");
+    std::cout << "After copy: source size=" << copySource.size()
+              << ", storage=" << static_cast<const void*>(&copySource.get(0))
+              << '\n';
+
+    // Self-assignment and chained assignment both preserve valid ownership.
+    DynamicArray<int> assigned(1);
+    assigned = copySource;
+    assigned = assigned;
+    DynamicArray<int> chainedA(0), chainedB(0);
+    chainedA = chainedB = copySource;
+    std::cout << "Copy assignment and self-assignment: "
+              << (assigned == copySource && chainedA == copySource) << '\n';
+
+    // Passing an rvalue transfers the same allocation; the source becomes empty.
+    DynamicArray<int> moveSource(2);
+    moveSource[0] = 21;
+    moveSource[1] = 22;
+    std::cout << "Before move: source storage="
+              << static_cast<const void*>(&moveSource.get(0)) << '\n';
+    inspectByValue(std::move(moveSource), "Move");
+    std::cout << "After move: source size=" << moveSource.size() << '\n';
+
+    // Move assignment releases the old target allocation and empties the source.
+    DynamicArray<int> moveTarget(1);
+    moveTarget[0] = 99;
+    DynamicArray<int> assignmentSource(1);
+    assignmentSource[0] = 42;
+    moveTarget = std::move(assignmentSource);
+    std::cout << "Move assignment result=" << moveTarget
+              << ", source size=" << assignmentSource.size() << '\n';
+    DynamicArray<int>& sameMoveTarget = moveTarget;
+    moveTarget = std::move(sameMoveTarget);
+    std::cout << "After self-move assignment: " << moveTarget << '\n';
+
     return 0;
 }
+
